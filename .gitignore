@@ -1,0 +1,28 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Local model weights cache (auto-downloaded on first run)
+models/*
+!models/.gitkeep
+
+# Temporary uploaded and separated audio files
+uploads/*
+!uploads/.gitkeep
+outputs/*
+!outputs/.gitkeep
+
+# Environment & IDE / OS junk
+.env
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

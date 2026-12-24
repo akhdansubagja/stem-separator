@@ -1,0 +1,12 @@
+# Dependensi inti lintas platform (Windows / macOS / Linux)
+# Untuk instalasi otomatis sesuai GPU (CUDA / Intel Arc XPU / Apple MPS / CPU),
+# jalankan: python setup.py
+
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+python-multipart>=0.0.12
+soundfile>=0.12.1
+scipy>=1.13.0
+imageio-ffmpeg>=0.5.1
+lameenc>=1.7.0
+psutil>=6.0.0

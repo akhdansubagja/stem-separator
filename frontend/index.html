@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StemLab — Local Audio Stem Separator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#090b10',
+            surface: '#11151d',
+            surfaceHover: '#171c27',
+            borderDark: '#232a38',
+            accent: '#38bdf8',
+          },
+          fontFamily: {
+            sans: ['Inter', 'Segoe UI', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Cascadia Code', 'Consolas', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      background:
+        radial-gradient(circle at 15% 0%, rgba(56, 189, 248, 0.08), transparent 40%),
+        radial-gradient(circle at 85% 10%, rgba(168, 85, 247, 0.08), transparent 35%),
+        #090b10;
+      min-height: 100vh;
+    }
+    .glass {
+      background: rgba(17, 21, 29, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid #232a38;
+    }
+    .drop-active {
+      border-color: #38bdf8 !important;
+      background: rgba(56, 189, 248, 0.08) !important;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+    }
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      border-radius: 999px;
+      background: #232a38;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--thumb-color, #e2e8f0);
+      border: 2px solid #090b10;
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.2);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+    input[type="range"].studio-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--thumb-color, #e2e8f0);
+      border: 2px solid #090b10;
+    }
+    .waveform-container {
+      position: relative;
+      height: 54px;
+      cursor: pointer;
+      user-select: none;
+      border-radius: 8px;
+      overflow: hidden;
+      background: rgba(9, 11, 16, 0.65);
+      border: 1px solid rgba(35, 42, 56, 0.7);
+    }
+    .waveform-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .meter-pulse {
+      transition: opacity 0.15s ease;
+    }
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .progress-shimmer {
+      background: linear-gradient(90deg, #0ea5e9, #818cf8, #38bdf8, #0ea5e9);
+      background-size: 200% 100%;
+      animation: shimmer 2.2s linear infinite;
+    }
+    .stage-pill {
+      transition: all 0.2s ease;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090b10;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #232a38;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+  </style>
+</head>
+<body class="text-slate-100 font-sans antialiased">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-borderDark/80 bg-obsidian/85 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 via-indigo-500 to-rose-500 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M4 12v0M8 8v8M12 4v16M16 7v10M20 11v2" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base font-semibold tracking-tight text-white truncate">StemLab</h1>
+          <p class="text-[11px] text-slate-400 truncate">Local AI Audio Stem Separator • Demucs HT</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <button id="btnHardwareModal" type="button" class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-surface border border-borderDark hover:border-sky-500/50 transition cursor-pointer">
+          <span id="hwStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="hwStatusText" class="text-slate-200 max-w-[190px] sm:max-w-none truncate">Mengecek hardware...</span>
+        </button>
+        <div id="ramBadge" class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-mono bg-surface border border-borderDark text-slate-400">
+          RAM --
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Toast / Error Banner -->
+    <div id="alertBanner" class="hidden rounded-xl border px-4 py-3 text-sm flex items-start justify-between gap-3">
+      <div class="flex items-start gap-2.5">
+        <svg class="w-5 h-5 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/>
+        </svg>
+        <span id="alertText"></span>
+      </div>
+      <button id="btnCloseAlert" type="button" class="text-current/70 hover:text-current text-lg leading-none">&times;</button>
+    </div>
+
+    <!-- Setup Grid: Upload + Controls -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Upload Zone -->
+      <div class="lg:col-span-6 glass rounded-2xl p-5 flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-white">1. Upload File Audio</h2>
+          <span class="text-[11px] text-slate-400 font-mono">MP3 • WAV • FLAC • M4A</span>
+        </div>
+
+        <input id="audioFileInput" type="file" accept=".mp3,.wav,.flac,.m4a,audio/*" class="hidden" />
+
+        <div id="dropZone" class="flex-1 min-h-[190px] rounded-xl border-2 border-dashed border-borderDark bg-obsidian/50 hover:border-slate-500/80 transition flex flex-col items-center justify-center p-6 text-center cursor-pointer">
+          <div id="dropEmpty" class="flex flex-col items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+            </div>
+            <div>
+              <p class="text-sm font-medium text-slate-200">Tarik &amp; lepas file audio di sini</p>
+              <p class="text-xs text-slate-400 mt-1">atau <span class="text-sky-400 underline underline-offset-2">klik untuk memilih file</span> (maks 300 MB)</p>
+            </div>
+          </div>
+
+          <div id="dropPreview" class="hidden w-full">
+            <div class="flex items-center gap-4 text-left bg-surface/90 border border-borderDark rounded-xl p-4">
+              <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-sky-500/20 to-indigo-500/20 border border-sky-500/30 flex items-center justify-center text-sky-400 shrink-0">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M9 18V5l12-2v13"/>
+                  <circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+                </svg>
+              </div>
+              <div class="min-w-0 flex-1">
+                <p id="previewFilename" class="text-sm font-semibold text-white truncate">song.mp3</p>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-slate-400 font-mono">
+                  <span id="previewDuration">00:00</span>
+                  <span id="previewSize">-- MB</span>
+                  <span id="previewMeta">--</span>
+                </div>
+                <p id="uploadStateText" class="text-[11px] text-emerald-400 mt-1.5"></p>
+              </div>
+              <button id="btnClearFile" type="button" title="Ganti file" class="p-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-2.5 text-center">Klik area ini untuk mengganti file audio</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Configuration Panel -->
+      <div class="lg:col-span-6 glass rounded-2xl p-5 flex flex-col justify-between gap-4">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-white">2. Pilih Mode Pemisahan &amp; Format</h2>
+            <button id="btnToggleAdvanced" type="button" class="text-[11px] text-slate-400 hover:text-sky-400 transition">
+              Opsi lanjutan ▾
+            </button>
+          </div>
+
+          <!-- Stem Modes -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5" id="modeSelector">
+            <button type="button" data-mode="2" class="mode-card text-left p-3.5 rounded-xl border border-borderDark bg-obsidian/50 hover:border-slate-500 transition cursor-pointer">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-semibold text-white">2 Stem</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">Cepat</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">Vocals + Instrumental</p>
+            </button>
+
+            <button type="button" data-mode="4" class="mode-card text-left p-3.5 rounded-xl border border-borderDark bg-obsidian/50 hover:border-slate-500 transition cursor-pointer">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-semibold text-white">4 Stem</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">Standar</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">Vocals, Drums, Bass, Other</p>
+            </button>
+
+            <button type="button" data-mode="6" class="mode-card active text-left p-3.5 rounded-xl border-2 border-sky-500 bg-sky-500/10 transition cursor-pointer">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-semibold text-white">6 Stem</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">Lengkap</span>
+              </div>
+              <p class="text-[11px] text-slate-300 mt-1.5 leading-relaxed">Vocals, Drums, Bass, Guitar, Piano, Other</p>
+            </button>
+          </div>
+
+          <!-- Output Format -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+            <span class="text-xs text-slate-400 font-medium">Format Output</span>
+            <div class="inline-flex p-1 rounded-xl bg-obsidian/80 border border-borderDark" id="formatSelector">
+              <button type="button" data-format="wav" class="format-btn px-3.5 py-1.5 rounded-lg text-xs font-medium bg-sky-500/20 text-sky-300 border border-sky-500/40 transition cursor-pointer">
+                WAV (Lossless)
+              </button>
+              <button type="button" data-format="mp3" class="format-btn px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 border border-transparent hover:text-white transition cursor-pointer">
+                MP3 (320 kbps)
+              </button>
+            </div>
+          </div>
+
+          <!-- Advanced Options (collapsed by default) -->
+          <div id="advancedPanel" class="hidden rounded-xl bg-obsidian/60 border border-borderDark p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <label class="space-y-1">
+              <span class="text-slate-400 block">Akselerasi Perangkat</span>
+              <select id="deviceSelect" class="w-full rounded-lg bg-surface border border-borderDark px-2.5 py-2 text-slate-200 focus:outline-none focus:border-sky-500">
+                <option value="auto">Auto (Prioritas GPU)</option>
+                <option value="cuda">NVIDIA GPU (CUDA)</option>
+                <option value="xpu">Intel Arc iGPU (PyTorch XPU)</option>
+                <option value="mps">Apple Silicon GPU (MPS)</option>
+                <option value="cpu">CPU Only</option>
+              </select>
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-400 block">Ukuran Segment (hemat RAM)</span>
+              <select id="segmentSelect" class="w-full rounded-lg bg-surface border border-borderDark px-2.5 py-2 text-slate-200 focus:outline-none focus:border-sky-500">
+                <option value="5">5 detik (paling hemat RAM)</option>
+                <option value="7" selected>7 detik (rekomendasi 16 GB RAM)</option>
+                <option value="7.8">7.8 detik (kualitas maks HTDemucs)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <button id="btnSeparate" type="button" disabled class="w-full py-3.5 px-5 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 disabled:opacity-40 disabled:cursor-not-allowed shadow-lg shadow-sky-500/20 transition flex items-center justify-center gap-2 cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+          </svg>
+          <span>Mulai Pisahkan Audio</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Progress Section -->
+    <section id="progressSection" class="hidden glass rounded-2xl p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-3">
+          <div class="w-3 h-3 rounded-full bg-sky-400 animate-ping" id="progressPulse"></div>
+          <div>
+            <h3 id="progressTitle" class="text-sm font-semibold text-white">Memproses Audio...</h3>
+            <p id="progressMessage" class="text-xs text-slate-400 mt-0.5">Menyiapkan pipeline...</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 font-mono text-xs">
+          <span id="progressDeviceBadge" class="px-2.5 py-1 rounded-full bg-obsidian border border-borderDark text-slate-300">Auto</span>
+          <span id="progressElapsed" class="text-slate-400">00:00</span>
+          <span id="progressPercent" class="text-sky-400 font-semibold w-10 text-right">0%</span>
+        </div>
+      </div>
+
+      <!-- Bar -->
+      <div class="h-2.5 rounded-full bg-obsidian border border-borderDark overflow-hidden">
+        <div id="progressBar" class="h-full rounded-full progress-shimmer transition-all duration-300" style="width: 2%"></div>
+      </div>
+
+      <!-- Stage pills -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-medium" id="stagePills">
+        <div data-stage="Loading Model" class="stage-pill flex items-center gap-2 px-3 py-2 rounded-lg border border-borderDark bg-obsidian/60 text-slate-500">
+          <span class="stage-dot w-2 h-2 rounded-full bg-slate-600"></span>
+          <span>Loading Model</span>
+        </div>
+        <div data-stage="Processing Audio" class="stage-pill flex items-center gap-2 px-3 py-2 rounded-lg border border-borderDark bg-obsidian/60 text-slate-500">
+          <span class="stage-dot w-2 h-2 rounded-full bg-slate-600"></span>
+          <span>Processing Audio</span>
+        </div>
+        <div data-stage="Exporting Stems" class="stage-pill flex items-center gap-2 px-3 py-2 rounded-lg border border-borderDark bg-obsidian/60 text-slate-500">
+          <span class="stage-dot w-2 h-2 rounded-full bg-slate-600"></span>
+          <span>Exporting Stems</span>
+        </div>
+        <div data-stage="Done" class="stage-pill flex items-center gap-2 px-3 py-2 rounded-lg border border-borderDark bg-obsidian/60 text-slate-500">
+          <span class="stage-dot w-2 h-2 rounded-full bg-slate-600"></span>
+          <span>Done</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Multi-track Mixer & Player -->
+    <section id="mixerSection" class="hidden glass rounded-2xl overflow-hidden">
+      <!-- Top Bar -->
+      <div class="p-4 sm:p-5 border-b border-borderDark flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 id="mixerTitle" class="text-base font-semibold text-white truncate">Track Name</h2>
+            <span id="mixerModeBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">6 STEM</span>
+            <span id="mixerDeviceBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">XPU</span>
+          </div>
+          <p id="mixerSubtitle" class="text-xs text-slate-400 mt-0.5 font-mono">Selesai dalam --</p>
+        </div>
+
+        <a id="btnDownloadAll" href="#" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 transition shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span>Download All (.zip)</span>
+        </a>
+      </div>
+
+      <!-- Synchronized Transport Controls -->
+      <div class="px-4 sm:px-5 py-3.5 bg-obsidian/70 border-b border-borderDark flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-2">
+          <button id="btnRestart" type="button" title="Ulang dari awal (R)" class="w-9 h-9 rounded-xl bg-surface hover:bg-surfaceHover border border-borderDark flex items-center justify-center text-slate-300 hover:text-white transition cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="19 20 9 12 19 4 19 20"/>
+              <line x1="5" y1="19" x2="5" y2="5"/>
+            </svg>
+          </button>
+
+          <button id="btnPlayPause" type="button" title="Play / Pause (Space)" class="w-11 h-11 rounded-full bg-sky-500 hover:bg-sky-400 flex items-center justify-center text-white shadow-lg shadow-sky-500/25 transition cursor-pointer">
+            <svg id="iconPlay" class="w-5 h-5 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="5 3 19 12 5 21 5 3"/>
+            </svg>
+            <svg id="iconPause" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>
+            </svg>
+          </button>
+
+          <button id="btnStop" type="button" title="Stop" class="w-9 h-9 rounded-xl bg-surface hover:bg-surfaceHover border border-borderDark flex items-center justify-center text-slate-300 hover:text-white transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="5" y="5" width="14" height="14" rx="2"/>
+            </svg>
+          </button>
+
+          <button id="btnLoop" type="button" title="Loop" class="w-9 h-9 rounded-xl bg-surface hover:bg-surfaceHover border border-borderDark flex items-center justify-center text-slate-400 hover:text-white transition cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="17 1 21 5 17 9"/>
+              <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+              <polyline points="7 23 3 19 7 15"/>
+              <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+            </svg>
+          </button>
+
+          <div class="ml-2 font-mono text-sm">
+            <span id="timeCurrent" class="text-white font-semibold">00:00</span>
+            <span class="text-slate-500"> / </span>
+            <span id="timeTotal" class="text-slate-400">00:00</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-4 flex-1 min-w-[200px] max-w-md justify-end">
+          <button id="btnResetMix" type="button" class="text-[11px] text-slate-400 hover:text-sky-400 transition whitespace-nowrap">
+            Reset M/S
+          </button>
+          <div class="flex items-center gap-2 w-36">
+            <span class="text-[10px] font-mono text-slate-400">MASTER</span>
+            <input id="masterVolume" type="range" min="0" max="1" step="0.01" value="1" class="studio-slider flex-1" style="--thumb-color:#38bdf8" />
+            <span id="masterVolumeLabel" class="text-[10px] font-mono text-slate-400 w-8 text-right">100%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Global Seek Bar -->
+      <div class="px-4 sm:px-5 pt-3 pb-1 bg-obsidian/40">
+        <div id="globalTimeline" class="relative h-2 rounded-full bg-borderDark/90 cursor-pointer group">
+          <div id="globalProgressFill" class="h-full rounded-full bg-gradient-to-r from-sky-500 to-indigo-400 pointer-events-none" style="width: 0%"></div>
+          <div id="globalPlayhead" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white shadow pointer-events-none opacity-90 group-hover:scale-125 transition-transform" style="left: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Stem Tracks List -->
+      <div id="tracksContainer" class="divide-y divide-borderDark/80"></div>
+
+      <!-- Footer hints -->
+      <div class="px-5 py-2.5 bg-obsidian/50 border-t border-borderDark flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+        <span>Shortcut: <kbd class="px-1.5 py-0.5 rounded bg-surface border border-borderDark text-slate-300 font-mono">Space</kbd> Play/Pause • <kbd class="px-1.5 py-0.5 rounded bg-surface border border-borderDark text-slate-300 font-mono">← / →</kbd> Seek ±5s • <kbd class="px-1.5 py-0.5 rounded bg-surface border border-borderDark text-slate-300 font-mono">R</kbd> Ulang</span>
+        <span>Klik waveform mana saja untuk seek semua track secara sinkron</span>
+      </div>
+    </section>
+
+    <!-- Recent Jobs -->
+    <section id="historySection" class="hidden glass rounded-2xl p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-semibold text-white">Riwayat Hasil Sesi Ini</h3>
+        <span class="text-[11px] text-slate-500">Klik untuk memuat ulang di player</span>
+      </div>
+      <div id="historyList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+  </main>
+
+  <!-- Hardware Diagnostics Modal -->
+  <div id="hardwareModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass rounded-2xl max-w-lg w-full p-5 space-y-4 border border-borderDark shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-white">Diagnostik Sistem &amp; Akselerasi AI</h3>
+        <button id="btnCloseHwModal" type="button" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <div id="hardwareModalBody" class="space-y-2.5 text-xs"></div>
+      <div class="pt-2 flex justify-end">
+        <button id="btnRefreshHw" type="button" class="px-3.5 py-2 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 text-xs font-medium cursor-pointer">
+          Refresh Diagnostik
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
