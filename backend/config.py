@@ -12,7 +12,7 @@ FRONTEND_DIR = PROJECT_ROOT / "frontend"
 UPLOADS_DIR = PROJECT_ROOT / "uploads"
 OUTPUTS_DIR = PROJECT_ROOT / "outputs"
 MODELS_DIR = PROJECT_ROOT / "models"
-OPENVINO_CACHE_DIR = MODELS_DIR / "openvino_cache"
+OPENVINO_CACHE_DIR = MODELS_DIR / "openvino_cache_f32"
 
 for _dir in (UPLOADS_DIR, OUTPUTS_DIR, MODELS_DIR, OPENVINO_CACHE_DIR):
     _dir.mkdir(parents=True, exist_ok=True)

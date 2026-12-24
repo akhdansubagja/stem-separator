@@ -100,6 +100,6 @@ Jika ingin memasang FFmpeg secara global (opsional):
 ## Troubleshooting
 - **Unduhan model pertama kali macet di Windows**: proyek sudah mengaktifkan `HF_HUB_DISABLE_XET=1` secara default di `backend/config.py`, `start.bat`, dan `start.sh` untuk menghindari *hang* `hf_xet` pada Windows.
 - **Mode `6 Stem Ultra` (`BS-RoFormer-SW`)**:
-  - Pada Intel Arc iGPU, backend otomatis memakai **OpenVINO GPU** (bukan DirectML, karena hasil uji paritas menunjukkan DirectML menurunkan akurasi numerik pada model ini — *cosine* ~0.89 vs **0.999999** pada OpenVINO GPU dengan kecepatan **~1.5 detik per chunk 4 detik**).
-  - Kompilasi pertama kali OpenVINO GPU memakan waktu ~35–45 detik lalu di-cache di `models/openvino_cache/` sehingga proses berikutnya jauh lebih cepat.
+  - Pada Intel Arc iGPU, backend otomatis memakai **OpenVINO GPU dengan presisi FP32** (`INFERENCE_PRECISION_HINT="f32"`), bukan DirectML (karena DirectML mengalami *drift* numerik *cosine* ~0.89) dan bukan FP16 (karena musik mastered yang keras dapat mengalami *overflow* FP16 → `NaN` / hening). Dengan FP32, akurasi *cosine* = **1.000000** pada kecepatan **~2.9 detik per chunk 4 detik**, lengkap dengan deteksi otomatis `NaN/Inf` → fallback ke CPU.
+  - Kompilasi pertama kali OpenVINO GPU memakan waktu ~35–45 detik lalu di-cache di `models/openvino_cache_f32/` sehingga proses berikutnya jauh lebih cepat.
 - **Mode 6 stem (`htdemucs_6s`) vs 2/4 stem (`htdemucs`)**: bobot model diunduh otomatis saat pertama kali dipakai ke folder `models/`. Setelah itu proses berjalan offline.

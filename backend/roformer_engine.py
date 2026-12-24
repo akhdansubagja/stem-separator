@@ -1,9 +1,12 @@
 """BS-RoFormer-SW 6-stem separation engine (ONNX) optimized for Intel Arc via OpenVINO GPU,
 with cross-platform CUDA / CoreML / OpenVINO CPU / ONNX CPU fallbacks.
 
-Note: DirectML is intentionally skipped for BS-RoFormer-SW because parity testing against
-the PyTorch reference showed noticeable numerical drift (cosine ~0.89), whereas OpenVINO
-GPU (Intel Arc) achieved cosine 0.999999 at ~1.5s per 4s chunk and CPU achieved 1.000000.
+Note:
+- DirectML is intentionally skipped for BS-RoFormer-SW because parity testing against
+  the PyTorch reference showed noticeable numerical drift (cosine ~0.89).
+- OpenVINO GPU MUST use `INFERENCE_PRECISION_HINT="f32"` because default FP16 overflows
+  (past 65,504) on normal mastered music STFT magnitudes (producing all-NaN -> silent DC
+  files). With `f32`, OpenVINO GPU achieves cosine 1.000000 with zero NaN at ~2.9s/chunk.
 """
 
 from __future__ import annotations
@@ -74,7 +77,11 @@ def _build_openvino_runner(model_path: Path, ov_device: str) -> dict[str, Any]:
     core.set_property({"CACHE_DIR": str(OPENVINO_CACHE_DIR)})
 
     ov_model = core.read_model(str(model_path))
-    compiled = core.compile_model(ov_model, ov_device)
+    compile_cfg: dict[str, str] = {}
+    if ov_device == "GPU":
+        # Mandatory: prevent FP16 overflow (NaN -> silent output) on real mastered audio
+        compile_cfg["INFERENCE_PRECISION_HINT"] = "f32"
+    compiled = core.compile_model(ov_model, ov_device, compile_cfg)
     infer_request = compiled.create_infer_request()
     out_real = compiled.outputs[0]
     out_imag = compiled.outputs[1]
@@ -82,7 +89,7 @@ def _build_openvino_runner(model_path: Path, ov_device: str) -> dict[str, Any]:
     if ov_device == "GPU":
         dev_name = str(core.get_property("GPU", "FULL_DEVICE_NAME"))
         device_used = "ov_gpu"
-        device_label = f"Intel Arc iGPU — OpenVINO GPU ({dev_name})"
+        device_label = f"Intel Arc iGPU — OpenVINO GPU FP32 ({dev_name})"
     else:
         device_used = "cpu"
         device_label = "CPU (OpenVINO)"
@@ -213,12 +220,20 @@ def _get_or_create_runner(
 def _run_chunk(runner: dict[str, Any], spec_real: np.ndarray, spec_imag: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     if runner["kind"] == "openvino":
         out = runner["request"].infer({"spec_real": spec_real, "spec_imag": spec_imag})
-        return np.asarray(out[runner["out_real"]], dtype=np.float32), np.asarray(out[runner["out_imag"]], dtype=np.float32)
+        out_r = np.asarray(out[runner["out_real"]], dtype=np.float32)
+        out_i = np.asarray(out[runner["out_imag"]], dtype=np.float32)
+    else:
+        inp_names = runner["inp_names"]
+        out_names = runner["out_names"]
+        outs = runner["session"].run(out_names, {inp_names[0]: spec_real, inp_names[1]: spec_imag})
+        out_r = np.asarray(outs[0], dtype=np.float32)
+        out_i = np.asarray(outs[1], dtype=np.float32)
 
-    inp_names = runner["inp_names"]
-    out_names = runner["out_names"]
-    outs = runner["session"].run(out_names, {inp_names[0]: spec_real, inp_names[1]: spec_imag})
-    return np.asarray(outs[0], dtype=np.float32), np.asarray(outs[1], dtype=np.float32)
+    if not (np.isfinite(out_r).all() and np.isfinite(out_i).all()):
+        raise RuntimeError(
+            f"Overflow numerik (NaN/Inf) terdeteksi pada backend {runner.get('device_label', '?')}."
+        )
+    return out_r, out_i
 
 
 def _separate_overlap_add(
