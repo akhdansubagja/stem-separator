@@ -54,12 +54,15 @@ def _clear_memory() -> None:
             pass
 
 
-def _unload_model_cache() -> None:
+def unload_model_cache() -> None:
     global _CACHED_MODEL_NAME, _CACHED_MODEL
     with _MODEL_LOCK:
         _CACHED_MODEL = None
         _CACHED_MODEL_NAME = None
     _clear_memory()
+
+
+_unload_model_cache = unload_model_cache
 
 
 def _load_model(model_name: str, progress_cb: ProgressCallback | None = None) -> Any:
@@ -332,9 +335,33 @@ def run_separation(
     shifts: int = 1,
     progress_cb: ProgressCallback | None = None,
 ) -> dict[str, Any]:
-    """End-to-end separation pipeline: decode -> load model -> infer (XPU/CPU) -> export stems."""
-    t_start = time.time()
+    """End-to-end separation pipeline: dispatches to Demucs HT or BS-RoFormer-SW (ONNX)."""
     mode_cfg = MODES[mode]
+    engine_type = mode_cfg.get("engine", "demucs")
+
+    if engine_type == "roformer_onnx":
+        # Evict cached Demucs model before loading BS-RoFormer-SW to keep RAM safe
+        unload_model_cache()
+        from .roformer_engine import run_roformer_separation
+
+        return run_roformer_separation(
+            src_path=src_path,
+            out_dir=out_dir,
+            mode=mode,
+            output_format=output_format,
+            requested_device=requested_device,
+            progress_cb=progress_cb,
+        )
+
+    # Evict cached RoFormer session before loading Demucs to keep RAM safe
+    try:
+        from .roformer_engine import unload_roformer_cache
+
+        unload_roformer_cache()
+    except Exception:
+        pass
+
+    t_start = time.time()
     model_name = mode_cfg["model"]
     target_stems = mode_cfg["stems"]
     two_stems = mode_cfg["two_stems"]

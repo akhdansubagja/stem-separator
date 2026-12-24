@@ -162,7 +162,8 @@ class JobManager:
             if not job or job.status != "done":
                 return None
             safe_base = sanitize_filename(job.filename)
-            dl_name = f"{safe_base}_{job.mode}stems.zip"
+            suffix = "6stem_roformer" if job.mode == "6-roformer" else f"{job.mode}stems"
+            dl_name = f"{safe_base}_{suffix}.zip"
             job_dir = OUTPUTS_DIR / job_id
             zip_path = job_dir / dl_name
             stems_copy = list(job.stems)

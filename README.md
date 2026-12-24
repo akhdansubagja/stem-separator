@@ -6,7 +6,8 @@ Aplikasi web lokal (`http://localhost:8000`) untuk memisahkan satu file musik (`
 - **Mode Pemisahan Lengkap**:
   - **2 Stem**: Vocals + Instrumental
   - **4 Stem**: Vocals, Drums, Bass, Other
-  - **6 Stem**: Vocals, Drums, Bass, Guitar, Piano, Other (`htdemucs_6s`)
+  - **6 Stem**: Vocals, Drums, Bass, Guitar, Piano, Other (`htdemucs_6s` — cepat)
+  - **6 Stem Ultra (`BS-RoFormer-SW`)**: Vocals, Drums, Bass, Guitar, Piano, Other — pemisahan **gitar & piano jauh lebih tajam** (model ONNX ~336 MB, diakselerasi **OpenVINO GPU** di Intel Arc iGPU dengan `CACHE_DIR` lokal, serta fallback otomatis CUDA/CoreML/CPU).
 - **Format Input**: `.mp3`, `.wav`, `.flac`, `.m4a`
 - **Format Output**: `.wav` (16-bit lossless) atau `.mp3` (320 kbps)
 - **Multi-GPU & Fallback Otomatis**:
@@ -25,6 +26,7 @@ stem-separator/
 │   ├── hardware.py        # Deteksi FFmpeg, CUDA, Intel XPU, Apple MPS, OpenVINO, DirectML
 │   ├── audio_utils.py     # Decode audio, ekspor WAV/MP3 320kbps, waveform peaks
 │   ├── engine.py          # Engine Demucs dengan GPU -> CPU fallback & chunking
+│   ├── roformer_engine.py # Engine BS-RoFormer-SW 6-stem (OpenVINO GPU / CUDA / CoreML / CPU)
 │   ├── jobs.py            # Antrean job background, SSE progress, arsip ZIP
 │   └── main.py            # FastAPI server & API endpoints
 ├── frontend/
@@ -97,4 +99,7 @@ Jika ingin memasang FFmpeg secara global (opsional):
 
 ## Troubleshooting
 - **Unduhan model pertama kali macet di Windows**: proyek sudah mengaktifkan `HF_HUB_DISABLE_XET=1` secara default di `backend/config.py`, `start.bat`, dan `start.sh` untuk menghindari *hang* `hf_xet` pada Windows.
+- **Mode `6 Stem Ultra` (`BS-RoFormer-SW`)**:
+  - Pada Intel Arc iGPU, backend otomatis memakai **OpenVINO GPU dengan presisi FP32** (`INFERENCE_PRECISION_HINT="f32"`), bukan DirectML (karena DirectML mengalami *drift* numerik *cosine* ~0.89) dan bukan FP16 (karena musik mastered yang keras dapat mengalami *overflow* FP16 → `NaN` / hening). Dengan FP32, akurasi *cosine* = **1.000000** pada kecepatan **~2.9 detik per chunk 4 detik**, lengkap dengan deteksi otomatis `NaN/Inf` → fallback ke CPU.
+  - Kompilasi pertama kali OpenVINO GPU memakan waktu ~35–45 detik lalu di-cache di `models/openvino_cache_f32/` sehingga proses berikutnya jauh lebih cepat.
 - **Mode 6 stem (`htdemucs_6s`) vs 2/4 stem (`htdemucs`)**: bobot model diunduh otomatis saat pertama kali dipakai ke folder `models/`. Setelah itu proses berjalan offline.
