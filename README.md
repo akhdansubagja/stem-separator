@@ -103,3 +103,6 @@ Jika ingin memasang FFmpeg secara global (opsional):
   - Pada Intel Arc iGPU, backend otomatis memakai **OpenVINO GPU dengan presisi FP32** (`INFERENCE_PRECISION_HINT="f32"`), bukan DirectML (karena DirectML mengalami *drift* numerik *cosine* ~0.89) dan bukan FP16 (karena musik mastered yang keras dapat mengalami *overflow* FP16 → `NaN` / hening). Dengan FP32, akurasi *cosine* = **1.000000** pada kecepatan **~2.9 detik per chunk 4 detik**, lengkap dengan deteksi otomatis `NaN/Inf` → fallback ke CPU.
   - Kompilasi pertama kali OpenVINO GPU memakan waktu ~35–45 detik lalu di-cache di `models/openvino_cache_f32/` sehingga proses berikutnya jauh lebih cepat.
 - **Mode 6 stem (`htdemucs_6s`) vs 2/4 stem (`htdemucs`)**: bobot model diunduh otomatis saat pertama kali dipakai ke folder `models/`. Setelah itu proses berjalan offline.
+
+## Rencana Pengembangan Selanjutnya
+Lihat [ROADMAP.md](ROADMAP.md) untuk rencana optimasi kualitas (kontrol `overlap` 50%/75%, `shifts`, `htdemucs_ft`, *ensemble blending* `BS-RoFormer-SW` + `HTDemucs-6s`, serta pipeline model spesialis `Mel-Band RoFormer` / `SCNet XL`).
