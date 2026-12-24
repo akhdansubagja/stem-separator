@@ -169,7 +169,10 @@ async def api_separate(
 ) -> dict[str, Any]:
     mode = mode.strip()
     if mode not in MODES:
-        raise HTTPException(status_code=400, detail=f"Mode tidak valid: '{mode}'. Pilih 2, 4, atau 6.")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Mode tidak valid: '{mode}'. Pilih: {', '.join(MODES.keys())}.",
+        )
 
     output_format = output_format.lower().strip()
     if output_format not in ALLOWED_OUTPUT_FORMATS:

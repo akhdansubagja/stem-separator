@@ -12,8 +12,9 @@ FRONTEND_DIR = PROJECT_ROOT / "frontend"
 UPLOADS_DIR = PROJECT_ROOT / "uploads"
 OUTPUTS_DIR = PROJECT_ROOT / "outputs"
 MODELS_DIR = PROJECT_ROOT / "models"
+OPENVINO_CACHE_DIR = MODELS_DIR / "openvino_cache"
 
-for _dir in (UPLOADS_DIR, OUTPUTS_DIR, MODELS_DIR):
+for _dir in (UPLOADS_DIR, OUTPUTS_DIR, MODELS_DIR, OPENVINO_CACHE_DIR):
     _dir.mkdir(parents=True, exist_ok=True)
 
 # Keep downloaded PyTorch / HuggingFace model weights inside the project directory
@@ -37,6 +38,7 @@ MODES = {
         "id": "2",
         "label": "2 Stem",
         "subtitle": "Vocals + Instrumental",
+        "engine": "demucs",
         "model": "htdemucs",
         "two_stems": "vocals",
         "stems": ["vocals", "instrumental"],
@@ -45,6 +47,7 @@ MODES = {
         "id": "4",
         "label": "4 Stem",
         "subtitle": "Vocals, Drums, Bass, Other",
+        "engine": "demucs",
         "model": "htdemucs",
         "two_stems": None,
         "stems": ["vocals", "drums", "bass", "other"],
@@ -53,11 +56,31 @@ MODES = {
         "id": "6",
         "label": "6 Stem",
         "subtitle": "Vocals, Drums, Bass, Guitar, Piano, Other",
+        "engine": "demucs",
         "model": "htdemucs_6s",
         "two_stems": None,
         "stems": ["vocals", "drums", "bass", "guitar", "piano", "other"],
     },
+    "6-roformer": {
+        "id": "6-roformer",
+        "label": "6 Stem Ultra",
+        "subtitle": "BS-RoFormer-SW • Gitar & Piano lebih tajam",
+        "engine": "roformer_onnx",
+        "model": "bs_roformer_sw_6stem_fp16",
+        "two_stems": None,
+        "stems": ["vocals", "drums", "bass", "guitar", "piano", "other"],
+    },
 }
+
+# BS-RoFormer-SW 6-stem ONNX configuration (verified exact parity with OpenVINO GPU & CPU)
+ROFORMER_ONNX_REPO = "elicwhite/bs-roformer-sw-6stem-onnx"
+ROFORMER_ONNX_FILE = "bs_roformer_sw_6stem_fp16.onnx"
+ROFORMER_STEMS = ["bass", "drums", "other", "vocals", "guitar", "piano"]
+ROFORMER_CHUNK_SAMPLES = 176400  # 4.0 seconds @ 44.1 kHz (fixed rotary embedding trace)
+ROFORMER_N_FFT = 2048
+ROFORMER_HOP_LENGTH = 512
+ROFORMER_WIN_LENGTH = 2048
+ROFORMER_OVERLAP = 0.25
 
 STEM_METADATA = {
     "vocals": {"label": "Vocals", "label_id": "Vokal", "color": "#f43f5e", "icon": "mic"},

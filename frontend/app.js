@@ -80,8 +80,15 @@
   function shortDeviceLabel(dev) {
     if (dev === 'cuda') return 'NVIDIA CUDA';
     if (dev === 'xpu') return 'Intel Arc XPU';
+    if (dev === 'ov_gpu') return 'Intel Arc OpenVINO';
     if (dev === 'mps') return 'Apple MPS';
+    if (dev === 'coreml') return 'Apple CoreML';
     return 'CPU';
+  }
+
+  function shortModeLabel(mode) {
+    if (mode === '6-roformer') return '6 STEM ULTRA';
+    return `${mode} STEM`;
   }
 
   function renderSystemBadge(data) {
@@ -292,9 +299,16 @@
         state.mode = btn.dataset.mode;
         document.querySelectorAll('.mode-card').forEach((c) => {
           const active = c.dataset.mode === state.mode;
-          c.className = active
-            ? 'mode-card active text-left p-3.5 rounded-xl border-2 border-sky-500 bg-sky-500/10 transition cursor-pointer'
-            : 'mode-card text-left p-3.5 rounded-xl border border-borderDark bg-obsidian/50 hover:border-slate-500 transition cursor-pointer';
+          const isUltra = c.dataset.mode === '6-roformer';
+          if (active) {
+            c.className = isUltra
+              ? 'mode-card active text-left p-3.5 rounded-xl border-2 border-purple-500 bg-purple-500/10 transition cursor-pointer'
+              : 'mode-card active text-left p-3.5 rounded-xl border-2 border-sky-500 bg-sky-500/10 transition cursor-pointer';
+          } else {
+            c.className = isUltra
+              ? 'mode-card text-left p-3.5 rounded-xl border border-borderDark bg-obsidian/50 hover:border-purple-400/70 transition cursor-pointer'
+              : 'mode-card text-left p-3.5 rounded-xl border border-borderDark bg-obsidian/50 hover:border-slate-500 transition cursor-pointer';
+          }
         });
       });
     });
@@ -489,7 +503,7 @@
 
     $('mixerSection').classList.remove('hidden');
     $('mixerTitle').textContent = job.filename;
-    $('mixerModeBadge').textContent = `${job.mode} STEM • ${job.output_format.toUpperCase()}`;
+    $('mixerModeBadge').textContent = `${shortModeLabel(job.mode)} • ${job.output_format.toUpperCase()}`;
     const devUsed = job.device_used || 'cpu';
     const devLabel = shortDeviceLabel(devUsed);
     $('mixerDeviceBadge').textContent = devLabel;
@@ -896,7 +910,7 @@
         card.innerHTML = `
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-semibold text-white truncate">${job.filename}</span>
-            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 shrink-0">${job.mode} stem</span>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 shrink-0">${shortModeLabel(job.mode)}</span>
           </div>
           <p class="text-[11px] font-mono text-slate-400 mt-1">${fmtTime(job.duration)} • ${job.output_format.toUpperCase()} • ${job.device_used?.toUpperCase() || 'CPU'}</p>
         `;
